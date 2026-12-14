@@ -38,13 +38,14 @@ try {
     $lumn_gtm_check('guard allows WP-CLI', lumn_ut_gtm_guard_should_block(true, true, false, false) === false);
     $lumn_gtm_check('guard ignores non-admin requests', lumn_ut_gtm_guard_should_block(false, false, false, false) === false);
 
-    // Set, read back, history
-    $before = count(lumn_ut_gtm_get_history());
+    // Set, read back, history (start from an empty history; restored below)
+    delete_option('lumn_ut_gtm_container_history');
+    $before = 0;
     $lumn_gtm_check('set GTM-TEST123 returns true', lumn_ut_gtm_set_container_id('GTM-TEST123') === true);
     $lumn_gtm_check('get returns GTM-TEST123', lumn_ut_gtm_get_container_id() === 'GTM-TEST123');
     $h = lumn_ut_gtm_get_history();
     $lumn_gtm_check('history newest entry is GTM-TEST123 via api', isset($h[0]) && $h[0]['new'] === 'GTM-TEST123' && $h[0]['via'] === 'api');
-    $lumn_gtm_check('setting same value adds no history', lumn_ut_gtm_set_container_id('GTM-TEST123') === true && count(lumn_ut_gtm_get_history()) === min($before + 1, 20));
+    $lumn_gtm_check('setting same value adds no history', lumn_ut_gtm_set_container_id('GTM-TEST123') === true && count(lumn_ut_gtm_get_history()) === $before + 1);
     $lumn_gtm_check('padded value is trimmed', lumn_ut_gtm_set_container_id('  GTM-ABC1234 ') === true && lumn_ut_gtm_get_container_id() === 'GTM-ABC1234');
 
     // Rejections leave the value unchanged
@@ -73,6 +74,19 @@ try {
         lumn_ut_gtm_set_container_id(sprintf('GTM-CAP%04d', $i));
     }
     $lumn_gtm_check('history capped at 20', count(lumn_ut_gtm_get_history()) === 20);
+
+    // Wiring: the guards are registered
+    $lumn_gtm_check('pre_update guard registered on the option', has_filter('pre_update_option_lumn_ut_gtm_container_id') !== false);
+    $lumn_gtm_check('pre_update guard registered on the history', has_filter('pre_update_option_lumn_ut_gtm_container_history') !== false);
+    $lumn_gtm_check('settings group capability filter registered', has_filter('option_page_capability_lumn_ut_gtm_settings_group') !== false);
+    $lumn_gtm_check('capability filter denies a user without the role', apply_filters('option_page_capability_lumn_ut_gtm_settings_group', 'manage_options') === 'do_not_allow');
+
+    // Deleting is recorded
+    $count = count(lumn_ut_gtm_get_history());
+    delete_option('lumn_ut_gtm_container_id');
+    $h = lumn_ut_gtm_get_history();
+    $lumn_gtm_check('delete_option is recorded', $h[0]['new'] === '' && $h[0]['old'] === 'GTM-CAP0021');
+    lumn_ut_gtm_set_container_id('GTM-CAP0021');
 
     // Clearing
     $lumn_gtm_check('empty clears', lumn_ut_gtm_set_container_id('') === true && lumn_ut_gtm_get_container_id() === '');

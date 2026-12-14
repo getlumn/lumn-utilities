@@ -131,7 +131,7 @@ add_action('admin_init', 'Lumn\Utilities\lumn_ut_gtm_register_setting');
  * with an admin error and the stored value kept.
  */
 function lumn_ut_gtm_sanitize_setting($value) {
-    $clean = lumn_ut_gtm_validate_container_id(is_string($value) ? wp_unslash($value) : $value);
+    $clean = lumn_ut_gtm_validate_container_id($value);
     if (is_wp_error($clean)) {
         add_settings_error(LUMN_UT_GTM_OPTION, 'lumn_ut_gtm_invalid', $clean->get_error_message(), 'error');
         return lumn_ut_gtm_get_container_id();
@@ -173,6 +173,29 @@ function lumn_ut_gtm_pre_update_guard($value, $old_value) {
     return $block ? $old_value : $value;
 }
 add_filter('pre_update_option_' . LUMN_UT_GTM_OPTION, 'Lumn\Utilities\lumn_ut_gtm_pre_update_guard', 10, 2);
+// The history is guarded the same way, so a blocked user can't wipe or
+// rewrite the record of changes (e.g. via options.php?option_page=options).
+add_filter('pre_update_option_' . LUMN_UT_GTM_HISTORY_OPTION, 'Lumn\Utilities\lumn_ut_gtm_pre_update_guard', 10, 2);
+
+/**
+ * add_option() has no pre_ filter, so a first-ever write from admin-side
+ * code would skip the guard above. sanitize_option_* runs on both the add
+ * and update paths; late priority so it sees the Settings API's result.
+ */
+function lumn_ut_gtm_sanitize_guard($value, $option, $original_value = null) {
+    $block = lumn_ut_gtm_guard_should_block(
+        is_admin() && !wp_doing_cron(),
+        defined('WP_CLI') && WP_CLI,
+        lumn_ut_gtm_api_flag(),
+        lumn_ut_gtm_user_has_lumn_role()
+    );
+    if (!$block) {
+        return $value;
+    }
+    return $option === LUMN_UT_GTM_HISTORY_OPTION ? lumn_ut_gtm_get_history() : lumn_ut_gtm_get_container_id();
+}
+add_filter('sanitize_option_' . LUMN_UT_GTM_OPTION, 'Lumn\Utilities\lumn_ut_gtm_sanitize_guard', 99, 3);
+add_filter('sanitize_option_' . LUMN_UT_GTM_HISTORY_OPTION, 'Lumn\Utilities\lumn_ut_gtm_sanitize_guard', 99, 3);
 
 // ---------------------------------------------------------------------
 // Change history
@@ -237,6 +260,14 @@ function lumn_ut_gtm_on_add($option, $value) {
     lumn_ut_gtm_record_change('', $value);
 }
 add_action('add_option_' . LUMN_UT_GTM_OPTION, 'Lumn\Utilities\lumn_ut_gtm_on_add', 10, 2);
+
+// delete_option() can't be blocked by a filter, but it is recorded.
+function lumn_ut_gtm_on_delete($option) {
+    if ($option === LUMN_UT_GTM_OPTION) {
+        lumn_ut_gtm_record_change(lumn_ut_gtm_get_container_id(), '');
+    }
+}
+add_action('delete_option', 'Lumn\Utilities\lumn_ut_gtm_on_delete');
 
 // ---------------------------------------------------------------------
 // Front-end output
