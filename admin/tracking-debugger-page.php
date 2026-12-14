@@ -192,6 +192,10 @@ function lumn_ut_render_health_tab() {
     }
 
     $checks = lumn_ut_health_run_checks(true);
+    // LUMN-managed GTM container row - company_super_admin only.
+    if (lumn_ut_gtm_user_has_lumn_role()) {
+        $checks[] = lumn_ut_gtm_health_check();
+    }
     $overall = lumn_ut_health_overall_status($checks);
 
     echo '<h3>' . esc_html__('Overall', 'lumn-utilities') . ': ' . lumn_ut_render_health_badge($overall) . '</h3>';

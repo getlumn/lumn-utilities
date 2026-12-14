@@ -53,7 +53,9 @@ for deciding what happens with an event. This plugin never:
 - creates a GTM container, tag, or trigger
 - creates a GA4 property
 - sends a GA4 (or any Google) request directly
-- injects a GTM or GA4 snippet
+- injects a GTM or GA4 snippet (the one exception is LUMN's own managed
+  container, set only by LUMN super admins - see "LUMN-managed GTM
+  container (5.10.0)" below; LUMN Tracking itself never injects anything)
 - alters an existing GTM or GA4 configuration already on the site
 - alters existing Rank Math (or other SEO plugin) behavior
 
@@ -2047,6 +2049,46 @@ above); URLs, domains, and event names are always treated as plain data
 compared against a fixed registry/pattern - never passed to `eval()`, a
 dynamic `include`, or anything else that could turn configuration data
 into executable code.
+
+## LUMN-managed GTM container (5.10.0)
+
+LUMN installs its own Google Tag Manager container (LUMN Fleet or LUMN
+CMO) on every hosted client site. It is separate from LUMN Tracking:
+nothing here changes a tracking setting, event or toggle.
+
+- **Setting:** option `lumn_ut_gtm_container_id`. Empty, or `GTM-` plus 6
+  to 12 uppercase letters or digits. Not part of Import / Export.
+- **Who can change it:** only users with the `company_super_admin` role.
+  They see a **LUMN Tags** tab under SEO & Tracking and a "LUMN GTM
+  container" row on the Health Check tab; nobody else sees either. The
+  settings group requires the role (`option_page_capability_*`), and a
+  `pre_update_option_*` guard keeps the old value for any other wp-admin
+  request from a user without it.
+- **API** (`Lumn\Utilities` namespace; used by the `/ga4-setup` skill
+  through Novamira or WP-CLI, never blocked by the role guard):
+  - `lumn_ut_gtm_get_container_id(): string` - the saved ID, or `''`.
+  - `lumn_ut_gtm_set_container_id(string $id): true|WP_Error` - validates
+    and saves; `''` removes the container.
+
+  ```bash
+  wp eval 'var_dump( Lumn\Utilities\lumn_ut_gtm_set_container_id( "GTM-XXXXXXX" ) );'
+  ```
+- **History:** every change (user, old, new, time, route) goes into
+  `lumn_ut_gtm_container_history` (last 20, shown on the LUMN Tags tab),
+  and into the Activity Log plugin too when it's active.
+- **Output:** with an ID set, the standard GTM head snippet prints on
+  `wp_head` (priority 1) and the noscript iframe on `wp_body_open`
+  (priority 1), each after a `<!-- LUMN GTM: GTM-XXXX -->` comment, once
+  per page. Never on admin, login, feed, REST, AJAX or Customizer preview
+  requests. A theme without `wp_body_open` gets the head snippet only.
+- **Perfmatters:** the `perfmatters_delay_js_exclusions` filter
+  (https://perfmatters.io/docs/filters/) adds `lumn-tracking` and
+  `lumnTrackingConfig` always, and `googletagmanager.com` when a LUMN
+  container is set, so Delay JavaScript "all" never delays them.
+  Perfmatters' saved settings are never touched.
+- **Smoke test (test sites only):**
+  `wp eval-file wp-content/plugins/lumn-utilities/tests/lut-gtm-smoke.php`
+  restores the original value and history when it finishes.
 
 ## Adding a new event (for future steps)
 

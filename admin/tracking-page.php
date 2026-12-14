@@ -32,6 +32,11 @@ function lumn_ut_tracking_page_callback() {
     }
 
     $valid_tabs = array('dashboard', 'configure', 'debugger', 'catalog', 'health', 'gtm', 'importexport');
+    // LUMN Tags exists only for company_super_admin users; for anyone else
+    // ?tab=lumntags falls back to the Dashboard like any unknown tab.
+    if (lumn_ut_gtm_user_has_lumn_role()) {
+        $valid_tabs[] = LUMN_UT_GTM_TAB;
+    }
     $tab = isset($_GET['tab']) ? sanitize_key(wp_unslash($_GET['tab'])) : 'dashboard';
     if (!in_array($tab, $valid_tabs, true)) {
         $tab = 'dashboard';
@@ -62,6 +67,9 @@ function lumn_ut_tracking_page_callback() {
         case 'importexport':
             lumn_ut_render_tracking_importexport_tab();
             break;
+        case LUMN_UT_GTM_TAB:
+            lumn_ut_render_gtm_tags_tab();
+            break;
         default:
             lumn_ut_render_tracking_dashboard_tab();
             break;
@@ -80,6 +88,9 @@ function lumn_ut_render_tracking_tab_nav($active) {
         'gtm' => __('GTM Guide', 'lumn-utilities'),
         'importexport' => __('Import / Export', 'lumn-utilities'),
     );
+    if (lumn_ut_gtm_user_has_lumn_role()) {
+        $tabs[LUMN_UT_GTM_TAB] = __('LUMN Tags', 'lumn-utilities');
+    }
 
     echo '<h2 class="nav-tab-wrapper lumn-ut-tracking-debugger-tabs">';
     foreach ($tabs as $key => $label) {
