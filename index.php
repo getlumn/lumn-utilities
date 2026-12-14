@@ -3,7 +3,7 @@
 Plugin Name: LUMN Utilities
 Plugin URI: https://getlumn.com
 Description: A set of custom shortcodes and tools for LUMN sites.
-Version: 5.9.1
+Version: 5.10.0
 Author: LUMN
 Author URI: https://getlumn.com
 License: GPL2
@@ -118,6 +118,14 @@ require_once(LUMN_UTILITIES_PLUGIN_PATH. 'register/fleet-reporter.php');
 
 require_once(LUMN_UTILITIES_PLUGIN_PATH. 'admin/dev-notes-page.php');
 register_activation_hook(__FILE__, 'Lumn\Utilities\lumn_ut_dev_notes_activate');
+
+// LUMN-managed GTM container (5.10.0) - a setting only company_super_admin
+// users can see or change, a PHP API for WP-CLI/Novamira, the front-end
+// GTM snippet, and Perfmatters delay exclusions. Loaded after
+// register/dev-notes.php, whose role constant it reuses; see
+// register/gtm.php and docs/TRACKING.md.
+require_once(LUMN_UTILITIES_PLUGIN_PATH. 'register/gtm.php');
+require_once(LUMN_UTILITIES_PLUGIN_PATH. 'admin/gtm-page.php');
 register_deactivation_hook(__FILE__, 'Lumn\Utilities\lumn_ut_dev_notes_deactivate');
 register_deactivation_hook(__FILE__, 'Lumn\Utilities\lumn_ut_fleet_deactivate');
 
