@@ -14,8 +14,10 @@
  * document once it has swapped a *successful* confirmation into the
  * visible page (never on a validation-error re-render). Formidable Forms
  * triggers `frmFormComplete` on the parent document the same way after a
- * successful AJAX submission. Both are provider-documented public JS
- * hooks, not DOM scraping.
+ * successful AJAX submission. Contact Form 7 dispatches `wpcf7mailsent`,
+ * a native DOM event that bubbles to the document, once its email has
+ * been sent. All are provider-documented public JS hooks, not DOM
+ * scraping.
  *
  * Calling LumnTracking.consumeRelay() a second time (e.g. once from the
  * core script's own auto-consume, once from a listener here) is always
@@ -55,6 +57,14 @@
     if (window.self !== window.top) {
         return;
     }
+
+    // Bound before the jQuery check: Contact Form 7 doesn't use jQuery, so
+    // a page with a CF7 form may not load it. event.detail holds what the
+    // visitor typed - never read it. The relayed event has the form's
+    // metadata already.
+    document.addEventListener('wpcf7mailsent', function () {
+        LumnTracking.consumeRelay();
+    });
 
     if (!window.jQuery) {
         return;
