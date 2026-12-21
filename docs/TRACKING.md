@@ -10,7 +10,7 @@ is, why it exists, and how to build on it safely.
   email, appointment, directions clicks, and the explicit `data-lumn-event`
   markup mechanism.
 - **Step 3** adds provider-agnostic form submission tracking - Gravity
-  Forms and Formidable Forms today, with an adapter pattern future
+  Forms, Formidable Forms, and Contact Form 7 today, with an adapter pattern future
   providers plug into. A GTM administrator sees the same
   `lumn_form_submit` event regardless of which plugin generated it.
 - **Step 4** (this revision) makes the system observable: a front-end
@@ -92,10 +92,10 @@ inherits the opt-in guarantees automatically.
 | --- | --- |
 | Feature registry, event registry, form provider/type registries, PII denylist | `register/tracking-registry.php` |
 | Settings storage, feature-flag API, PHP push API, cross-request relay, script enqueue, Settings API registration, known-appointment-URL/known-directions-URL lookup | `register/tracking.php` |
-| Provider-agnostic Form Tracking API, per-form config, Gravity Forms + Formidable Forms adapters, "Form Tracking Providers"/"Tracked Forms" settings UI | `register/form-tracking.php` |
+| Provider-agnostic Form Tracking API, per-form config, Gravity Forms + Formidable Forms + Contact Form 7 adapters, "Form Tracking Providers"/"Tracked Forms" settings UI | `register/form-tracking.php` |
 | Front-end data-layer abstraction (`LumnTracking.pushEvent()`, `consumeRelay()`, debugger) | `public/js/lumn-tracking.js` |
 | Automatic + explicit click detection (phone/email/appointment/directions, `data-lumn-event`) | `public/js/lumn-tracking-events.js` |
-| Form-submission relay consumption (Gravity Forms / Formidable "confirmation shown" listeners) | `public/js/lumn-tracking-forms.js` |
+| Form-submission relay consumption (Gravity Forms / Formidable / Contact Form 7 "confirmation shown" listeners) | `public/js/lumn-tracking-forms.js` |
 | Debug overlay activation/authorization, its script enqueue, Health Checker, GTM recipe generator | `register/tracking-debugger.php` |
 | Debugger / Event Catalog / Health Check / GTM Guide tab rendering (tabs on the "SEO & Tracking" page) | `admin/tracking-debugger-page.php` |
 | Front-end debug overlay panel (Recent Events, Test Event tool, page scanner) | `public/js/lumn-tracking-debugger.js` |
@@ -131,7 +131,8 @@ screen: `phone_click_tracking`, `email_click_tracking`,
 Classification** - see "Engagement, download, video, and CTA tracking
 (Step 5)" below), `debugger` - plus one `form_tracking_{provider}`
 key per entry in `lumn_ut_tracking_form_provider_registry()`
-(`form_tracking_gravity_forms`, `form_tracking_formidable_forms`), added
+(`form_tracking_gravity_forms`, `form_tracking_formidable_forms`,
+`form_tracking_contact_form_7`), added
 automatically by `lumn_ut_tracking_default_settings()` so a new provider
 only needs registering once. Per-form tracking config (which individual
 forms are tracked, as what type, at which location) lives in a **separate**
@@ -567,6 +568,7 @@ given submission:
 Gravity Forms submission  -\
                              > lumn_ut_form_tracking_submit()  ->  lumn_form_submit  ->  dataLayer  ->  GTM
 Formidable submission     -/
+Contact Form 7 submission -/
 ```
 
 Everything lives in `register/form-tracking.php`, split from
@@ -604,7 +606,7 @@ Forms 7/9 not, all under the same Gravity Forms install).
 
 ### Provider adapters
 
-Each adapter (Gravity Forms / Formidable, both in
+Each adapter (Gravity Forms / Formidable / Contact Form 7, all in
 `register/form-tracking.php`) only needs to:
 
 1. Detect a **successful** submission via the provider's own server-side
@@ -648,6 +650,22 @@ Form listing tries `FrmForm::get_published_forms()`, falling back to
 `FrmForm::getAll()` if unavailable, both guarded the same defensive way as
 the Gravity Forms listing above.
 
+#### Contact Form 7
+
+Hook: `wpcf7_mail_sent( $contact_form )`. CF7 stores no entries, so its
+success signal is "the submission was accepted and its email was sent".
+Spam, validation errors, and failed or aborted sends never fire it - so a
+site whose CF7 email is broken sends no `lumn_form_submit` either.
+Registered only when CF7 is detected
+(`defined('WPCF7_VERSION') || class_exists('WPCF7_ContactForm')`).
+
+Only the form's `id()` and `title()` are read, never the submission. The
+ID is CF7's numeric form ID, which isn't the short hash shown in newer
+`[contact-form-7 id="..."]` shortcodes.
+
+Form listing uses `WPCF7_ContactForm::find()`, guarded the same defensive
+way as the other two.
+
 ### Why a relay, not a direct push
 
 `lumn_ut_tracking_push_event()` (the Step 1 direct-push API) queues an
@@ -684,7 +702,10 @@ printing anything immediately. The front end then picks it up:
   `frmFormComplete` - both provider-documented jQuery events fired on the
   **parent** document only when a successful confirmation is actually
   displayed (never on a validation-error re-render) - and calls
-  `consumeRelay()` again at that moment. Calling it twice for the same
+  `consumeRelay()` again at that moment. Contact Form 7's equivalent is
+  `wpcf7mailsent`, a native DOM event, so it works on pages without
+  jQuery. Its `detail` holds the submitted values and is never read.
+  Calling it twice for the same
   cookie is always safe: the first read clears it, so the second finds
   nothing.
 
@@ -704,15 +725,14 @@ is no way to deliver an event to a page this site doesn't control.
 
 ### Duplicate-event prevention
 
-- One submission -> one `gform_after_submission`/`frm_after_create_entry`
-  call -> one relay-queue entry -> one `consumeRelay()` delivery (the
+- One submission -> one
+  `gform_after_submission`/`frm_after_create_entry`/`wpcf7_mail_sent` call -> one relay-queue entry -> one `consumeRelay()` delivery (the
   cookie is cleared on first read, so any later read - a redundant
   provider event trigger, a page reload - finds nothing left to fire).
 - The top-level-only guard (above) prevents an AJAX iframe from consuming
   the event before the parent page can.
 - Because form-provider hooks are inherently success-only server-side
-  signals, a validation failure never creates an entry, never fires the
-  hook, and therefore never queues anything - regardless of how many times
+  signals, a validation failure never fires the hook and therefore never queues anything - regardless of how many times
   a visitor resubmits after fixing errors.
 
 ### Form type classification
@@ -756,7 +776,7 @@ its capability check + Settings API nonce):
 - **Tracked Forms** - one table per detected provider (ID / Name / Type /
   Location / Tracking), reading live from that provider's own API
   (`lumn_ut_form_tracking_get_gravity_forms_list()` /
-  `..._get_formidable_forms_list()`). Saved into
+  `..._get_formidable_forms_list()` / `..._get_contact_form_7_list()`). Saved into
   `lumn_ut_form_tracking_config`, sanitized by
   `lumn_ut_form_tracking_sanitize_config()`, which validates shape
   (provider must be recognized, `form_type` must be a known value or
@@ -798,32 +818,34 @@ Normalize: form_id, form_name  ->  lumn_ut_form_tracking_submit($provider, $form
 lumn_form_submit  (handled generically - not the new adapter's concern)
 ```
 
-Concretely, to add e.g. "Contact Form 7":
+Concretely, to add e.g. "Ninja Forms":
 
-1. Add `'contact_form_7' => array('label' => __('Contact Form 7', ...))` to
+1. Add `'ninja_forms' => array('label' => __('Ninja Forms', ...))` to
    `lumn_ut_tracking_form_provider_registry()`
    (`register/tracking-registry.php`) - this alone gives you a
-   `form_tracking_contact_form_7` settings key (via
+   `form_tracking_ninja_forms` settings key (via
    `lumn_ut_tracking_default_settings()`, automatically) and a row in the
    Form Tracking Providers UI (automatically, since that UI loops the
    registry).
-2. In `register/form-tracking.php`: a `lumn_ut_form_tracking_contact_form_7_detected()`
+2. In `register/form-tracking.php`: a `lumn_ut_form_tracking_ninja_forms_detected()`
    check, registered the same `add_action('plugins_loaded', ...)` way as
-   the existing two adapters.
+   the existing adapters.
 3. Hook that provider's own success-only action/filter (check its docs for
-   the equivalent of `gform_after_submission`/`frm_after_create_entry` -
+   the equivalent of `gform_after_submission`/`frm_after_create_entry`/`wpcf7_mail_sent` -
    never a generic "form submitted" hook that also fires on validation
    failure, and never a purely client-side "submit clicked" signal).
 4. In that handler, call
-   `lumn_ut_form_tracking_submit('contact_form_7', $form_id, $form_name)`
+   `lumn_ut_form_tracking_submit('ninja_forms', $form_id, $form_name)`
    - nothing else. You do not need to understand
    `lumn_ut_tracking_relay_event()`, the settings option shape, or the
    front-end relay/debugger to add a provider; `lumn_ut_form_tracking_submit()`
    is the entire surface a new adapter needs.
-5. Add a `lumn_ut_form_tracking_get_contact_form_7_list()` (best-effort,
-   defensively guarded like the two existing ones) so the Tracked Forms
+5. Add a `lumn_ut_form_tracking_get_ninja_forms_list()` (best-effort,
+   defensively guarded like the existing ones) so the Tracked Forms
    table can list that provider's forms, and wire it into
-   `lumn_ut_form_tracking_forms_table_callback()`.
+   `lumn_ut_form_tracking_forms_table_callback()` and
+   `lumn_ut_health_check_form_configuration()`
+   (`register/tracking-debugger.php`).
 6. Leave every new toggle's default at `false`.
 
 ## Engagement, download, video, and CTA tracking (Step 5)
@@ -1358,7 +1380,7 @@ Utilities never creates or modifies anything in GTM or GA4.
   "off" is a normal, valid state, not a problem); structural validity of
   the event registry itself (an `error` here would only ever mean a
   future code change broke the registry, never a site admin's settings);
-  a note on Data Layer availability; Gravity Forms/Formidable detection +
+  a note on Data Layer availability; Gravity Forms/Formidable/Contact Form 7 detection +
   whether their LUMN toggle is on; and, for each provider actually
   detected, any of its live forms with no LUMN tracking configured yet
   (exactly the `"Form 7 is detected but not configured"` example from the
@@ -2142,7 +2164,8 @@ nothing here changes a tracking setting, event or toggle.
 
 ### Form tracking (Step 3)
 
-Requires a test form on a Gravity Forms or Formidable Forms install.
+Requires a test form on a Gravity Forms, Formidable Forms, or Contact
+Form 7 install (for Contact Form 7, one whose email actually sends).
 
 1. Re-enable the master switch, then check **Form Tracking**, then (under
    Form Tracking Providers) check tracking for whichever plugin you have -
@@ -2401,7 +2424,7 @@ Guide** tab, or hand that page to whoever manages this site's analytics.
 3. Either pick a **Preset** (Dashboard tab) that matches what you want -
    Basic, Standard, or Advanced - and Preview it before applying, or turn
    on individual features one at a time on Configure Tracking.
-4. If you have forms (Gravity Forms/Formidable Forms), go to **Tracked
+4. If you have forms (Gravity Forms/Formidable Forms/Contact Form 7), go to **Tracked
    Forms** and explicitly turn on each form you want tracked - installing
    the plugin, or even turning on Form Tracking generally, never tracks
    any specific form until you say so.
