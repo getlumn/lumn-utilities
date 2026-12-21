@@ -3,7 +3,7 @@ namespace Lumn\Utilities;
 
 /**
  * LUMN Form Tracking - provider-agnostic API + Gravity Forms / Formidable
- * Forms adapters. See docs/TRACKING.md "Form tracking" for the full
+ * Forms / Contact Form 7 adapters. See docs/TRACKING.md "Form tracking" for the full
  * developer guide and "Adding a new form provider" for how to add
  * another one.
  *
@@ -12,6 +12,7 @@ namespace Lumn\Utilities;
  *   Gravity Forms submission  -\
  *                                > lumn_ut_form_tracking_submit()  ->  lumn_ut_tracking_relay_event('LUMN_FORM_SUBMIT', ...)
  *   Formidable submission     -/
+ *   Contact Form 7 submission -/
  *
  * Each provider adapter below only ever needs to know how to detect a
  * successful submission and read its own form's id/name - everything
@@ -187,8 +188,8 @@ function lumn_ut_form_tracking_submit($provider, $form_id, $form_name) {
 }
 
 // ---------------------------------------------------------------------
-// Provider detection - safe to call regardless of whether either plugin
-// is installed. Never assumes a class/function exists without checking.
+// Provider detection - safe to call regardless of whether any of these
+// plugins is installed. Never assumes a class/function exists without checking.
 // ---------------------------------------------------------------------
 
 function lumn_ut_form_tracking_gravity_forms_detected() {
@@ -199,12 +200,18 @@ function lumn_ut_form_tracking_formidable_forms_detected() {
     return class_exists('FrmForm') || class_exists('FrmAppHelper');
 }
 
+function lumn_ut_form_tracking_contact_form_7_detected() {
+    return defined('WPCF7_VERSION') || class_exists('WPCF7_ContactForm');
+}
+
 function lumn_ut_form_tracking_provider_detected($provider) {
     switch ($provider) {
         case 'gravity_forms':
             return lumn_ut_form_tracking_gravity_forms_detected();
         case 'formidable_forms':
             return lumn_ut_form_tracking_formidable_forms_detected();
+        case 'contact_form_7':
+            return lumn_ut_form_tracking_contact_form_7_detected();
         default:
             return false;
     }
@@ -342,6 +349,59 @@ function lumn_ut_form_tracking_get_formidable_forms_list() {
 }
 
 // ---------------------------------------------------------------------
+// Contact Form 7 adapter
+// ---------------------------------------------------------------------
+//
+// wpcf7_mail_sent is Contact Form 7's own "this submission was accepted
+// and its email went out" action. CF7 stores no entries, so this is its
+// equivalent of the entry-created hooks above: spam, validation failures,
+// and failed or aborted sends never reach it. It also fires when a form is
+// set to skip its email (CF7's skip_mail or demo_mode setting). Fires the same way for
+// CF7's normal (REST API) submission and its no-JavaScript postback.
+//
+// Only the form's own ID and title are read. The submission (what the
+// visitor typed) is never touched.
+
+add_action('plugins_loaded', function () {
+    if (lumn_ut_form_tracking_contact_form_7_detected()) {
+        add_action('wpcf7_mail_sent', 'Lumn\Utilities\lumn_ut_form_tracking_handle_contact_form_7_submission', 10, 1);
+    }
+});
+
+function lumn_ut_form_tracking_handle_contact_form_7_submission($contact_form) {
+    if (!is_object($contact_form) || !method_exists($contact_form, 'id') || !method_exists($contact_form, 'title')) {
+        return;
+    }
+    lumn_ut_form_tracking_submit('contact_form_7', $contact_form->id(), $contact_form->title());
+}
+
+// Best-effort form listing, same defensive shape as the versions above.
+function lumn_ut_form_tracking_get_contact_form_7_list() {
+    if (!lumn_ut_form_tracking_contact_form_7_detected() || !class_exists('WPCF7_ContactForm') || !method_exists('WPCF7_ContactForm', 'find')) {
+        return array();
+    }
+
+    try {
+        $forms = \WPCF7_ContactForm::find();
+    } catch (\Throwable $e) {
+        return array();
+    }
+
+    if (!is_array($forms)) {
+        return array();
+    }
+
+    $list = array();
+    foreach ($forms as $form) {
+        if (is_object($form) && method_exists($form, 'id') && method_exists($form, 'title') && $form->id()) {
+            $title = (string) $form->title();
+            $list[] = array('id' => (string) $form->id(), 'name' => $title !== '' ? $title : ('Form ' . $form->id()));
+        }
+    }
+    return $list;
+}
+
+// ---------------------------------------------------------------------
 // Settings UI - "Form Tracking Providers" and "Tracked Forms" sections,
 // added to the existing SEO & Tracking settings screen/group (same
 // settings_fields()/do_settings_sections() call in
@@ -429,6 +489,7 @@ function lumn_ut_form_tracking_forms_table_callback() {
     $provider_forms = array(
         'gravity_forms' => lumn_ut_form_tracking_get_gravity_forms_list(),
         'formidable_forms' => lumn_ut_form_tracking_get_formidable_forms_list(),
+        'contact_form_7' => lumn_ut_form_tracking_get_contact_form_7_list(),
     );
     $registry = lumn_ut_tracking_form_provider_registry();
     $locations = function_exists('Lumn\Utilities\lumn_ut_get_locations') ? lumn_ut_get_locations() : array();
