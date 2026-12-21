@@ -38,14 +38,16 @@ if (!class_exists('WPCF7_ContactForm')) {
 // WP-CLI has already sent output, so the relay can't set its cookie here.
 // lumn_ut_form_tracking_submit() resolves the form's location last, just
 // before relaying, so watching that lookup shows whether a submission got
-// past every opt-in level. The real event is proven in a browser.
+// past every opt-in level. It does not check the event itself: submit a
+// form in a browser for that (docs/TRACKING.md, "Form tracking (Step 3)"
+// under manual testing).
 $lumn_cf7_reached = 0;
 $lumn_cf7_watch = function ($value) use (&$lumn_cf7_reached) {
     $lumn_cf7_reached++;
     return $value;
 };
 
-$option_names = array('lumn_ut_tracking_settings', 'lumn_ut_form_tracking_config', 'lumn_ut_tracking_last_modified');
+$option_names = array('lumn_ut_tracking_settings', 'lumn_ut_form_tracking_config', 'lumn_ut_tracking_last_modified', 'lumn_ut_maintenance_cf7_daily', 'lumn_ut_maintenance_cf7_since');
 $originals = array();
 foreach ($option_names as $name) {
     $originals[$name] = get_option($name, null);
@@ -95,18 +97,20 @@ try {
     add_filter('default_option_lumn_ut_locations', $lumn_cf7_watch);
     $send = function ($form) use (&$lumn_cf7_reached) {
         $lumn_cf7_reached = 0;
-        Lumn\Utilities\lumn_ut_form_tracking_handle_contact_form_7_submission($form);
+        do_action('wpcf7_mail_sent', $form);
         return $lumn_cf7_reached > 0;
     };
     $on = array('master' => true, 'form_tracking' => true, 'form_tracking_contact_form_7' => true);
     update_option('lumn_ut_form_tracking_config', $clean);
 
-    update_option('lumn_ut_tracking_settings', array_merge($on, array('form_tracking_contact_form_7' => false)));
-    $lumn_cf7_check('provider off: nothing is sent', $send($tracked) === false);
+    foreach (array('master' => 'tracking', 'form_tracking' => 'Form Tracking', 'form_tracking_contact_form_7' => 'provider') as $level => $label) {
+        update_option('lumn_ut_tracking_settings', array_merge($on, array($level => false)));
+        $lumn_cf7_check($label . ' off: submission is stopped', $send($tracked) === false);
+    }
 
     update_option('lumn_ut_tracking_settings', $on);
-    $lumn_cf7_check('form not enabled: nothing is sent', $send($untracked) === false);
-    $lumn_cf7_check('form enabled: event is sent', $send($tracked) === true);
+    $lumn_cf7_check('form not enabled: submission is stopped', $send($untracked) === false);
+    $lumn_cf7_check('form enabled: submission passes every opt-in level', $send($tracked) === true);
     $lumn_cf7_check('an unexpected argument is ignored', $send(null) === false);
 } finally {
     remove_filter('option_lumn_ut_locations', $lumn_cf7_watch);

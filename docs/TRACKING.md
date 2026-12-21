@@ -655,7 +655,9 @@ the Gravity Forms listing above.
 Hook: `wpcf7_mail_sent( $contact_form )`. CF7 stores no entries, so its
 success signal is "the submission was accepted and its email was sent".
 Spam, validation errors, and failed or aborted sends never fire it - so a
-site whose CF7 email is broken sends no `lumn_form_submit` either.
+site whose CF7 email is broken sends no `lumn_form_submit` either. A form
+set to skip its email on purpose (CF7's `skip_mail` or `demo_mode`
+setting) does count.
 Registered only when CF7 is detected
 (`defined('WPCF7_VERSION') || class_exists('WPCF7_ContactForm')`).
 
@@ -2050,7 +2052,7 @@ distinction (Step 5) is unchanged.
   request in the first place - it's all admin-page rendering and
   `admin-post.php` handlers, none of it hooked into `wp_enqueue_scripts`.
 - Form discovery (`lumn_ut_form_tracking_get_gravity_forms_list()`/
-  `get_formidable_forms_list()`) is unchanged from Step 3: still only
+  `get_formidable_forms_list()`/`get_contact_form_7_list()`) is unchanged from Step 3: still only
   ever called when rendering the Tracked Forms admin table, never on a
   front-end request, and still best-effort/defensively guarded against a
   provider API that isn't available.

@@ -355,7 +355,8 @@ function lumn_ut_form_tracking_get_formidable_forms_list() {
 // wpcf7_mail_sent is Contact Form 7's own "this submission was accepted
 // and its email went out" action. CF7 stores no entries, so this is its
 // equivalent of the entry-created hooks above: spam, validation failures,
-// and failed or aborted sends never reach it. Fires the same way for
+// and failed or aborted sends never reach it. It also fires when a form is
+// set to skip its email (CF7's skip_mail or demo_mode setting). Fires the same way for
 // CF7's normal (REST API) submission and its no-JavaScript postback.
 //
 // Only the form's own ID and title are read. The submission (what the
