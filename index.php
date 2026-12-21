@@ -54,8 +54,8 @@ require_once(LUMN_UTILITIES_PLUGIN_PATH. 'register/tracking-registry.php');
 require_once(LUMN_UTILITIES_PLUGIN_PATH. 'admin/tracking-page.php');
 require_once(LUMN_UTILITIES_PLUGIN_PATH. 'register/tracking.php');
 
-// Provider-agnostic LUMN Form Tracking (Gravity Forms, Formidable Forms)
-// - loads only its own hooks for whichever provider is actually
+// Provider-agnostic LUMN Form Tracking (Gravity Forms, Formidable Forms,
+// Contact Form 7) - loads only its own hooks for whichever provider is actually
 // installed/active; see register/form-tracking.php.
 require_once(LUMN_UTILITIES_PLUGIN_PATH. 'register/form-tracking.php');
 

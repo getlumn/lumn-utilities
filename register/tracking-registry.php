@@ -68,7 +68,7 @@ function lumn_ut_tracking_feature_registry() {
         ),
         'form_tracking' => array(
             'label' => __('Form Tracking', 'lumn-utilities'),
-            'description' => __('Sends a standardized lumn_form_submit event when a supported form plugin (Gravity Forms, Formidable Forms) successfully submits. Also requires enabling the specific provider, and the specific form, below - form metadata only (form ID/type/name/provider), never submitted field values.', 'lumn-utilities'),
+            'description' => __('Sends a standardized lumn_form_submit event when a supported form plugin (Gravity Forms, Formidable Forms, Contact Form 7) successfully submits. Also requires enabling the specific provider, and the specific form, below - form metadata only (form ID/type/name/provider), never submitted field values.', 'lumn-utilities'),
             'implemented' => true,
         ),
         'download_tracking' => array(
@@ -121,6 +121,9 @@ function lumn_ut_tracking_form_provider_registry() {
         ),
         'formidable_forms' => array(
             'label' => __('Formidable Forms', 'lumn-utilities'),
+        ),
+        'contact_form_7' => array(
+            'label' => __('Contact Form 7', 'lumn-utilities'),
         ),
     );
 }
