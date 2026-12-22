@@ -16,7 +16,9 @@
  * triggers `frmFormComplete` on the parent document the same way after a
  * successful AJAX submission. Contact Form 7 dispatches `wpcf7mailsent`,
  * a native DOM event that bubbles to the document, once its email has
- * been sent. All are provider-documented public JS hooks, not DOM
+ * been sent. Elementor Pro triggers `submit_success` (jQuery, classic Form
+ * widget) or dispatches `elementor/atomic-form/submit-success` (native,
+ * Atomic Form) on the form once it shows its success message. All are provider-documented public JS hooks, not DOM
  * scraping.
  *
  * Calling LumnTracking.consumeRelay() a second time (e.g. once from the
@@ -66,6 +68,12 @@
         LumnTracking.consumeRelay();
     });
 
+    // Elementor's Atomic Form. Also native, and also carries response data
+    // that isn't needed here.
+    document.addEventListener('elementor/atomic-form/submit-success', function () {
+        LumnTracking.consumeRelay();
+    });
+
     if (!window.jQuery) {
         return;
     }
@@ -77,4 +85,24 @@
     $(document).on('frmFormComplete', function () {
         LumnTracking.consumeRelay();
     });
+    // Elementor's classic Form widget leaves for its redirect page (if it has
+    // one) right after this event, before GTM may have finished sending.
+    // When that page is on this site, leave the event queued: it fires there
+    // on load. Only redirect_url is read from the response.
+    $(document).on('submit_success', function (event, response) {
+        var redirectUrl = response && response.data && response.data.redirect_url;
+        if (!redirectUrl || !opensAnotherPageHere(redirectUrl)) {
+            LumnTracking.consumeRelay();
+        }
+    });
+
+    function opensAnotherPageHere(url) {
+        try {
+            var target = new URL(url, window.location.href);
+            return target.origin === window.location.origin &&
+                target.pathname + target.search !== window.location.pathname + window.location.search;
+        } catch (e) {
+            return false;
+        }
+    }
 })(window);

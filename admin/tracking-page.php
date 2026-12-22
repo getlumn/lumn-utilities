@@ -348,7 +348,7 @@ function lumn_ut_render_tracking_intro() {
 
     echo '<p><strong>' . esc_html__('Patient data safety:', 'lumn-utilities') . '</strong> ' . esc_html__('LUMN events only ever carry metadata (which form, which button, which page section) - never a submitted field value. A name, email, phone number, address, message, or medical/insurance detail can never be sent through this system, even by a future developer mistake - the restriction is enforced in code, not left to convention.', 'lumn-utilities') . '</p>';
 
-    echo '<p>' . esc_html__('Every tracking feature listed below - phone, email, SMS, appointment, and directions click tracking; downloads; external links; video engagement; automatic CTA classification; the explicit data-lumn-event markup mechanism; and form submission tracking for Gravity Forms, Formidable Forms, and Contact Form 7 - is implemented and available now. Everything defaults to off.', 'lumn-utilities') . '</p>';
+    echo '<p>' . esc_html__('Every tracking feature listed below - phone, email, SMS, appointment, and directions click tracking; downloads; external links; video engagement; automatic CTA classification; the explicit data-lumn-event markup mechanism; and form submission tracking for Gravity Forms, Formidable Forms, Contact Form 7, and Elementor Pro - is implemented and available now. Everything defaults to off.', 'lumn-utilities') . '</p>';
 
     echo '<p>' . esc_html__('See docs/TRACKING.md in the plugin for the full developer specification: automatic vs. explicit detection, supported data-lumn-* attributes, event naming convention, standard parameters, the feature-flag API, tracking overrides/exclusions, and recommended GTM triggers for each event.', 'lumn-utilities') . '</p>';
 
