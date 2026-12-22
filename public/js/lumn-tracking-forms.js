@@ -85,7 +85,24 @@
     $(document).on('frmFormComplete', function () {
         LumnTracking.consumeRelay();
     });
-    $(document).on('submit_success', function () {
-        LumnTracking.consumeRelay();
+    // Elementor's classic Form widget leaves for its redirect page (if it has
+    // one) right after this event, before GTM may have finished sending.
+    // When that page is on this site, leave the event queued: it fires there
+    // on load. Only redirect_url is read from the response.
+    $(document).on('submit_success', function (event, response) {
+        var redirectUrl = response && response.data && response.data.redirect_url;
+        if (!redirectUrl || !opensAnotherPageHere(redirectUrl)) {
+            LumnTracking.consumeRelay();
+        }
     });
+
+    function opensAnotherPageHere(url) {
+        try {
+            var target = new URL(url, window.location.href);
+            return target.origin === window.location.origin &&
+                target.pathname + target.search !== window.location.pathname + window.location.search;
+        } catch (e) {
+            return false;
+        }
+    }
 })(window);

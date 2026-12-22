@@ -749,7 +749,9 @@ printing anything immediately. The front end then picks it up:
   `wpcf7mailsent`, a native DOM event, so it works on pages without
   jQuery. Its `detail` holds the submitted values and is never read.
   Elementor's are `submit_success` (jQuery, classic Form widget) and
-  `elementor/atomic-form/submit-success` (native, Atomic Form).
+  `elementor/atomic-form/submit-success` (native, Atomic Form). A classic
+  form that redirects to another page on this site is left queued, so the
+  event fires on that page instead of being cut off by the redirect.
   Calling it twice for the same
   cookie is always safe: the first read clears it, so the second finds
   nothing.

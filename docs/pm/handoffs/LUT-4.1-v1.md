@@ -1,14 +1,14 @@
 LUT-4.1 | HANDOFF v1
 Session: main (no PM prompt; serial number proposed by Code)
-Date-time: 2026-12-22 10:18 MST (UTC-07:00)
+Date-time: 2026-12-22 10:35 MST (UTC-07:00)
 Status: Waiting on owner
 Skill: LUMN Plan and Build: Code skill, Version 4.1 | Updated 2026-11-29 07:17 MST
 Milestone: Elementor Pro form tracking (only serial)
 
 PLAIN-ENGLISH TOP
-1. What happened: SEO & Tracking can now detect and track Elementor Pro forms, both the classic Form widget and the newer Atomic Form. The code is written, but it has not been run with Elementor itself yet.
-2. What the owner needs to do: do not merge until a real Elementor form has been submitted on a test site. Then review the pull request from branch LUT-4-elementor-form-tracking (https://github.com/getlumn/lumn-utilities/tree/LUT-4-elementor-form-tracking).
-3. What comes next: the Elementor test, then merge, version bump and release, all with the owner's go.
+1. What happened: SEO & Tracking can now detect and track Elementor Pro forms, both the classic Form widget and the newer Atomic Form. It was tested with real form submissions in Elementor 4.4.4 with PRO Elements 4.4.2 (the free, GPL build of Elementor Pro's code) on a throwaway site.
+2. What the owner needs to do: review and merge https://github.com/getlumn/lumn-utilities/pull/7.
+3. What comes next: version bump and release, with the owner's go. Client sites get this when the version in index.php on main goes up.
 
 WHAT WAS DONE
 - New adapter: register/form-tracking-elementor.php. Wired into register/form-tracking.php, tracking-registry.php, tracking-debugger.php and index.php.
@@ -18,14 +18,19 @@ WHAT WAS DONE
 
 PROOF
 - tests/lut-elementor-form-tracking.php: 28 of 28 checks pass, with sample Elementor page data and stand-ins for Elementor's own objects. It failed before the change. The Contact Form 7 test still passes.
-- Browser, with a stand-in for Elementor's form endpoint and simulated success events: one event on success, none on an error response, none after reload, response unchanged.
+- Browser, real submissions: classic form, global widget form and Atomic Form each sent one event, and none after reload. A missing required field (classic), a failed email (classic and Atomic) and forms not enabled (classic and Atomic) sent none.
+- Found and fixed in this test: a classic form that redirects to a thank-you page sent its event just as the page was closing. When that page is on the same site, the event now fires there. Atomic Forms wait one second before redirecting, so they were left as they are (read in Elementor's code, not run).
+- Popup form: listed under its popup, and a direct post to Elementor's form endpoint queued the event. Not clicked through in an open popup.
+- Free Elementor only: shows as not detected.
 - Review: two important findings (forms inside Elementor Components; missing Atomic tests), both fixed.
-- NOT TESTED: any real Elementor or Elementor Pro install. Installing it on the throwaway site was blocked by the session's safety check.
+- The redirect fix came after that review and has not had its own.
+- NOT TESTED: the licensed Elementor Pro zip, Elementor versions other than 4.4.4, Components in a real page, the Kinsta test site, and pages where Perfmatters delays scripts.
 
 CALLS CODE MADE
 1. A submission counts when Elementor tells the visitor it succeeded.
 2. Copied pages that keep the same Elementor form ID share one setting.
-3. Form names built from a dynamic tag are not sent, because they can resolve to visitor information.
+3. A classic form that redirects to another website sends its event right before leaving, so it can still be cut off.
+4. Form names built from a dynamic tag are not sent, because they can resolve to visitor information.
 
 STATUS (for the records serial)
 - Milestone "Elementor Pro form tracking": LUT-4.1, Waiting on owner, branch LUT-4-elementor-form-tracking.
