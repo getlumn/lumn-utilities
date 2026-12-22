@@ -609,8 +609,9 @@ Forms 7/9 not, all under the same Gravity Forms install).
 
 ### Provider adapters
 
-Each adapter (Gravity Forms / Formidable / Contact Form 7 / Elementor Pro, in
-`register/form-tracking.php`) only needs to:
+Each adapter (Gravity Forms / Formidable / Contact Form 7 in
+`register/form-tracking.php`, Elementor Pro in
+`register/form-tracking-elementor.php`) only needs to:
 
 1. Detect a **successful** submission via the provider's own server-side
    hook (never DOM scraping, never "the submit button was clicked").
@@ -702,7 +703,8 @@ Forms are elements inside a page, not posts, so:
   templates the form is on, because many forms keep the name "New Form".
 - **The form ID** is Elementor's element ID. Copies of a page that keep the
   same ID share one row and one setting. A global widget is tracked as the
-  form in its template, not once per page.
+  form in its template, and a form inside a Component as the Component's
+  form, not once per page.
 - **The form name** always comes from the saved page data. It is never read
   from the request, and a name built from a dynamic tag is ignored, because
   that can resolve to visitor information.

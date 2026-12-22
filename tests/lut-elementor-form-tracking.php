@@ -152,6 +152,42 @@ try {
     $lumn_el_check('failed action: submission is stopped', $send($page, '7000001', false) === false);
     $lumn_el_check('form enabled: submission passes every opt-in level', $send($page, '7000001') === true);
     $lumn_el_check('global widget submission passes', $send($global_page, 'f000007', true, $template) === true);
+
+    // Atomic Form: Elementor echoes its JSON response, then wp_die() asks
+    // for the handler. Both must come through unchanged.
+    $send_atomic = function ($post_id, $element_id, $response) use (&$lumn_el_reached) {
+        $lumn_el_reached = 0;
+        $_POST = array('post_id' => (string) $post_id, 'form_id' => $element_id, 'form_name' => 'posted name', 'form_fields' => array(array('id' => 'x', 'value' => 'typed')));
+        ob_start();
+        $level = ob_get_level();
+        Lumn\Utilities\lumn_ut_form_tracking_watch_elementor_atomic_submission();
+        echo $response;
+        $handler = apply_filters('wp_die_ajax_handler', '_ajax_wp_die_handler');
+        while (ob_get_level() > $level) {
+            ob_end_flush();
+        }
+        $sent = ob_get_clean();
+        $_POST = array();
+        return array($lumn_el_reached > 0, $sent === $response && $handler === '_ajax_wp_die_handler' && !has_filter('wp_die_ajax_handler', 'Lumn\Utilities\lumn_ut_form_tracking_finish_elementor_atomic_submission'));
+    };
+    $atomic_page = $post_ids[3];
+    update_option('lumn_ut_form_tracking_config', array('elementor_forms:f000003' => array('enabled' => true, 'form_type' => 'contact', 'location_id' => 'lumn-test')));
+    $lumn_el_check('Atomic success: passes every opt-in level, response unchanged', $send_atomic($atomic_page, 'f000003', '{"success":true,"data":{}}') === array(true, true));
+    $lumn_el_check('Atomic error: submission is stopped, response unchanged', $send_atomic($atomic_page, 'f000003', '{"success":false,"data":{}}') === array(false, true));
+    $lumn_el_check('Atomic unreadable response: submission is stopped, response unchanged', $send_atomic($atomic_page, 'f000003', 'oops {') === array(false, true));
+    $lumn_el_check('Atomic form not enabled: submission is stopped', $send_atomic($post_ids[4], 'f000004', '{"success":true}') === array(false, true));
+
+    // A Component supplies its inner elements through Elementor's filter,
+    // with hashed IDs.
+    $component_page = $make('LUMN Component Page', $wrap(array('id' => 'f000010', 'elType' => 'widget', 'widgetType' => 'e-component', 'settings' => array(), 'elements' => array())));
+    $inner = array_merge($atomic('hashed1', array('$$type' => 'string', 'value' => 'Atomic Contact')), array('origin_id' => 'f000003'));
+    $component_filter = function ($elements, $element) use ($inner) {
+        return ($element['id'] ?? '') === 'f000010' ? array($inner) : $elements;
+    };
+    add_filter('elementor/utils/find_element_recursive/inner_elements', $component_filter, 10, 2);
+    $lumn_el_check('form inside a Component is tracked under its own ID', $send_atomic($component_page, 'hashed1', '{"success":true}') === array(true, true));
+    remove_filter('elementor/utils/find_element_recursive/inner_elements', $component_filter, 10);
+
     $lumn_el_check('unknown form is ignored', $send($page, 'nope') === false);
 } finally {
     remove_filter('option_lumn_ut_locations', $lumn_el_watch);

@@ -42,7 +42,9 @@ function lumn_ut_form_tracking_elementor_parse_form($element) {
     if (!is_array($element) || empty($element['id']) || !is_scalar($element['id'])) {
         return null;
     }
-    $id = (string) $element['id'];
+    // Inside an Elementor Component, 'id' is a hash made for that one
+    // placement and 'origin_id' is the form's own ID, which the list uses.
+    $id = (string) (!empty($element['origin_id']) && is_scalar($element['origin_id']) ? $element['origin_id'] : $element['id']);
     $settings = isset($element['settings']) && is_array($element['settings']) ? $element['settings'] : array();
 
     if (($element['widgetType'] ?? '') === 'form') {
@@ -79,6 +81,8 @@ function lumn_ut_form_tracking_elementor_find_forms($elements) {
     return $found;
 }
 
+// Finds an element by ID the way Elementor does, including its own filter,
+// which is how Elementor looks inside Components.
 function lumn_ut_form_tracking_elementor_find_element($elements, $element_id) {
     foreach (is_array($elements) ? $elements : array() as $element) {
         if (!is_array($element)) {
@@ -87,7 +91,8 @@ function lumn_ut_form_tracking_elementor_find_element($elements, $element_id) {
         if (isset($element['id']) && (string) $element['id'] === (string) $element_id) {
             return $element;
         }
-        $child = lumn_ut_form_tracking_elementor_find_element($element['elements'] ?? array(), $element_id);
+        $inner = apply_filters('elementor/utils/find_element_recursive/inner_elements', $element['elements'] ?? array(), $element);
+        $child = lumn_ut_form_tracking_elementor_find_element($inner, $element_id);
         if ($child) {
             return $child;
         }
