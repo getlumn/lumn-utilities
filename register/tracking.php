@@ -437,7 +437,7 @@ function lumn_ut_tracking_public_scripts() {
     }
 
     // Form-submission relay consumption (gform_confirmation_loaded /
-    // frmFormComplete / wpcf7mailsent listeners). See public/js/lumn-tracking-forms.js -
+    // frmFormComplete / wpcf7mailsent / Elementor listeners). See public/js/lumn-tracking-forms.js -
     // it self-bails if Form Tracking / every provider is off.
     if (file_exists($forms_script_path)) {
         wp_enqueue_script(

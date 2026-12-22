@@ -16,7 +16,9 @@
  * triggers `frmFormComplete` on the parent document the same way after a
  * successful AJAX submission. Contact Form 7 dispatches `wpcf7mailsent`,
  * a native DOM event that bubbles to the document, once its email has
- * been sent. All are provider-documented public JS hooks, not DOM
+ * been sent. Elementor Pro triggers `submit_success` (jQuery, classic Form
+ * widget) or dispatches `elementor/atomic-form/submit-success` (native,
+ * Atomic Form) on the form once it shows its success message. All are provider-documented public JS hooks, not DOM
  * scraping.
  *
  * Calling LumnTracking.consumeRelay() a second time (e.g. once from the
@@ -66,6 +68,12 @@
         LumnTracking.consumeRelay();
     });
 
+    // Elementor's Atomic Form. Also native, and also carries response data
+    // that isn't needed here.
+    document.addEventListener('elementor/atomic-form/submit-success', function () {
+        LumnTracking.consumeRelay();
+    });
+
     if (!window.jQuery) {
         return;
     }
@@ -75,6 +83,9 @@
         LumnTracking.consumeRelay();
     });
     $(document).on('frmFormComplete', function () {
+        LumnTracking.consumeRelay();
+    });
+    $(document).on('submit_success', function () {
         LumnTracking.consumeRelay();
     });
 })(window);

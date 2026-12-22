@@ -3,7 +3,8 @@ namespace Lumn\Utilities;
 
 /**
  * LUMN Form Tracking - provider-agnostic API + Gravity Forms / Formidable
- * Forms / Contact Form 7 adapters. See docs/TRACKING.md "Form tracking" for the full
+ * Forms / Contact Form 7 adapters. The Elementor Pro adapter is in
+ * register/form-tracking-elementor.php. See docs/TRACKING.md "Form tracking" for the full
  * developer guide and "Adding a new form provider" for how to add
  * another one.
  *
@@ -13,6 +14,7 @@ namespace Lumn\Utilities;
  *                                > lumn_ut_form_tracking_submit()  ->  lumn_ut_tracking_relay_event('LUMN_FORM_SUBMIT', ...)
  *   Formidable submission     -/
  *   Contact Form 7 submission -/
+ *   Elementor Pro submission  -/
  *
  * Each provider adapter below only ever needs to know how to detect a
  * successful submission and read its own form's id/name - everything
@@ -212,6 +214,8 @@ function lumn_ut_form_tracking_provider_detected($provider) {
             return lumn_ut_form_tracking_formidable_forms_detected();
         case 'contact_form_7':
             return lumn_ut_form_tracking_contact_form_7_detected();
+        case 'elementor_forms':
+            return lumn_ut_form_tracking_elementor_forms_detected();
         default:
             return false;
     }
@@ -490,6 +494,7 @@ function lumn_ut_form_tracking_forms_table_callback() {
         'gravity_forms' => lumn_ut_form_tracking_get_gravity_forms_list(),
         'formidable_forms' => lumn_ut_form_tracking_get_formidable_forms_list(),
         'contact_form_7' => lumn_ut_form_tracking_get_contact_form_7_list(),
+        'elementor_forms' => lumn_ut_form_tracking_get_elementor_forms_list(),
     );
     $registry = lumn_ut_tracking_form_provider_registry();
     $locations = function_exists('Lumn\Utilities\lumn_ut_get_locations') ? lumn_ut_get_locations() : array();
@@ -541,7 +546,13 @@ function lumn_ut_form_tracking_render_provider_table($provider, $label, $forms, 
 
         echo '<tr>';
         echo '<td><code>' . esc_html($form_id) . '</code></td>';
-        echo '<td>' . esc_html($form['name']) . '</td>';
+        echo '<td>' . esc_html($form['name']);
+        if (!empty($form['where'])) {
+            // Elementor forms often share a default name, so say where each one is.
+            /* translators: %s: comma-separated page titles */
+            echo '<br /><span class="description">' . esc_html(sprintf(__('On: %s', 'lumn-utilities'), implode(', ', $form['where']))) . '</span>';
+        }
+        echo '</td>';
 
         echo '<td><select name="' . $field_name_base . '[form_type]">';
         foreach ($types as $type_key => $type_label) {

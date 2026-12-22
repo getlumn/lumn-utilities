@@ -55,9 +55,10 @@ require_once(LUMN_UTILITIES_PLUGIN_PATH. 'admin/tracking-page.php');
 require_once(LUMN_UTILITIES_PLUGIN_PATH. 'register/tracking.php');
 
 // Provider-agnostic LUMN Form Tracking (Gravity Forms, Formidable Forms,
-// Contact Form 7) - loads only its own hooks for whichever provider is actually
+// Contact Form 7, Elementor Pro) - loads only its own hooks for whichever provider is actually
 // installed/active; see register/form-tracking.php.
 require_once(LUMN_UTILITIES_PLUGIN_PATH. 'register/form-tracking.php');
+require_once(LUMN_UTILITIES_PLUGIN_PATH. 'register/form-tracking-elementor.php');
 
 // LUMN Engagement Tracking - configuration for automatic download/
 // external-link/CTA classification (downloads, external links, video,

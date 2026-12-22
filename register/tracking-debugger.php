@@ -254,6 +254,7 @@ function lumn_ut_health_check_form_configuration() {
         'gravity_forms' => lumn_ut_form_tracking_get_gravity_forms_list(),
         'formidable_forms' => lumn_ut_form_tracking_get_formidable_forms_list(),
         'contact_form_7' => lumn_ut_form_tracking_get_contact_form_7_list(),
+        'elementor_forms' => lumn_ut_form_tracking_get_elementor_forms_list(),
     );
     $all_config = lumn_ut_form_tracking_get_all_config();
     $providers = lumn_ut_tracking_form_provider_registry();
