@@ -8,7 +8,7 @@ Milestone: Elementor Pro form tracking (only serial)
 PLAIN-ENGLISH TOP
 1. What happened: SEO & Tracking can now detect and track Elementor Pro forms, both the classic Form widget and the newer Atomic Form. It was tested with real form submissions in Elementor 4.4.4 with PRO Elements 4.4.2 (the free, GPL build of Elementor Pro's code) on a throwaway site.
 2. What the owner needs to do: review and merge https://github.com/getlumn/lumn-utilities/pull/7.
-3. What comes next: version bump and release, with the owner's go. Client sites get this when the version in index.php on main goes up.
+3. What comes next: the owner publishes release v5.12.0. The owner asked for the version bump, so index.php in this pull request says 5.12.0 and client sites are offered the update as soon as it is merged.
 
 WHAT WAS DONE
 - New adapter: register/form-tracking-elementor.php. Wired into register/form-tracking.php, tracking-registry.php, tracking-debugger.php and index.php.
