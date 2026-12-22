@@ -10,7 +10,7 @@ is, why it exists, and how to build on it safely.
   email, appointment, directions clicks, and the explicit `data-lumn-event`
   markup mechanism.
 - **Step 3** adds provider-agnostic form submission tracking - Gravity
-  Forms, Formidable Forms, and Contact Form 7 today, with an adapter pattern future
+  Forms, Formidable Forms, Contact Form 7, and Elementor Pro today, with an adapter pattern future
   providers plug into. A GTM administrator sees the same
   `lumn_form_submit` event regardless of which plugin generated it.
 - **Step 4** (this revision) makes the system observable: a front-end
@@ -95,7 +95,8 @@ inherits the opt-in guarantees automatically.
 | Provider-agnostic Form Tracking API, per-form config, Gravity Forms + Formidable Forms + Contact Form 7 adapters, "Form Tracking Providers"/"Tracked Forms" settings UI | `register/form-tracking.php` |
 | Front-end data-layer abstraction (`LumnTracking.pushEvent()`, `consumeRelay()`, debugger) | `public/js/lumn-tracking.js` |
 | Automatic + explicit click detection (phone/email/appointment/directions, `data-lumn-event`) | `public/js/lumn-tracking-events.js` |
-| Form-submission relay consumption (Gravity Forms / Formidable / Contact Form 7 "confirmation shown" listeners) | `public/js/lumn-tracking-forms.js` |
+| Elementor Pro form adapter: classic and Atomic forms, listing from saved page data | `register/form-tracking-elementor.php` |
+| Form-submission relay consumption (Gravity Forms / Formidable / Contact Form 7 / Elementor Pro "confirmation shown" listeners) | `public/js/lumn-tracking-forms.js` |
 | Debug overlay activation/authorization, its script enqueue, Health Checker, GTM recipe generator | `register/tracking-debugger.php` |
 | Debugger / Event Catalog / Health Check / GTM Guide tab rendering (tabs on the "SEO & Tracking" page) | `admin/tracking-debugger-page.php` |
 | Front-end debug overlay panel (Recent Events, Test Event tool, page scanner) | `public/js/lumn-tracking-debugger.js` |
@@ -132,7 +133,7 @@ Classification** - see "Engagement, download, video, and CTA tracking
 (Step 5)" below), `debugger` - plus one `form_tracking_{provider}`
 key per entry in `lumn_ut_tracking_form_provider_registry()`
 (`form_tracking_gravity_forms`, `form_tracking_formidable_forms`,
-`form_tracking_contact_form_7`), added
+`form_tracking_contact_form_7`, `form_tracking_elementor_forms`), added
 automatically by `lumn_ut_tracking_default_settings()` so a new provider
 only needs registering once. Per-form tracking config (which individual
 forms are tracked, as what type, at which location) lives in a **separate**
@@ -569,9 +570,11 @@ Gravity Forms submission  -\
                              > lumn_ut_form_tracking_submit()  ->  lumn_form_submit  ->  dataLayer  ->  GTM
 Formidable submission     -/
 Contact Form 7 submission -/
+Elementor Pro submission  -/
 ```
 
-Everything lives in `register/form-tracking.php`, split from
+Everything lives in `register/form-tracking.php` (plus
+`register/form-tracking-elementor.php` for Elementor Pro), split from
 `register/tracking.php`/`register/tracking-registry.php` the way
 `register/locations.php` is split from the rest of the plugin - forms
 logic in one place, the generic tracking core untouched.
@@ -606,7 +609,7 @@ Forms 7/9 not, all under the same Gravity Forms install).
 
 ### Provider adapters
 
-Each adapter (Gravity Forms / Formidable / Contact Form 7, all in
+Each adapter (Gravity Forms / Formidable / Contact Form 7 / Elementor Pro, in
 `register/form-tracking.php`) only needs to:
 
 1. Detect a **successful** submission via the provider's own server-side
@@ -668,6 +671,42 @@ ID is CF7's numeric form ID, which isn't the short hash shown in newer
 Form listing uses `WPCF7_ContactForm::find()`, guarded the same defensive
 way as the other two.
 
+#### Elementor Pro Forms
+
+Elementor's own forms exist only in Elementor Pro, so this provider is
+detected by `ELEMENTOR_PRO_VERSION`. A site with only free Elementor shows
+"Not detected"; a Gravity Forms, Formidable, or Contact Form 7 form placed
+on an Elementor page is tracked by its own provider. Form widgets from
+other Elementor add-ons are not covered.
+
+Elementor has two form systems, and both are covered:
+
+- **Form widget (classic).** Hook:
+  `elementor_pro/forms/new_record( $record, $ajax_handler )`. It fires after
+  the form's actions (email, webhook, ...) have run, even when one failed,
+  so the adapter also requires `$ajax_handler->is_success`.
+- **Atomic Form (Elementor 4.0+).** Elementor has no success hook for these.
+  The adapter buffers Elementor's own AJAX response
+  (`elementor_pro_atomic_forms_send_form`), reads its `success` flag as the
+  request ends, and passes the response on unchanged. If a future version
+  changes this, no event is sent and the form keeps working.
+
+In both cases a submission counts when Elementor tells the visitor it
+succeeded. An Atomic Form with several actions reports success if at least
+one of them worked; the classic widget requires all of them to.
+
+Forms are elements inside a page, not posts, so:
+
+- **Listing** reads saved page data (`_elementor_data`), only on the Tracked
+  Forms and Health Check screens. Each row shows which pages, popups, or
+  templates the form is on, because many forms keep the name "New Form".
+- **The form ID** is Elementor's element ID. Copies of a page that keep the
+  same ID share one row and one setting. A global widget is tracked as the
+  form in its template, not once per page.
+- **The form name** always comes from the saved page data. It is never read
+  from the request, and a name built from a dynamic tag is ignored, because
+  that can resolve to visitor information.
+
 ### Why a relay, not a direct push
 
 `lumn_ut_tracking_push_event()` (the Step 1 direct-push API) queues an
@@ -707,6 +746,8 @@ printing anything immediately. The front end then picks it up:
   `consumeRelay()` again at that moment. Contact Form 7's equivalent is
   `wpcf7mailsent`, a native DOM event, so it works on pages without
   jQuery. Its `detail` holds the submitted values and is never read.
+  Elementor's are `submit_success` (jQuery, classic Form widget) and
+  `elementor/atomic-form/submit-success` (native, Atomic Form).
   Calling it twice for the same
   cookie is always safe: the first read clears it, so the second finds
   nothing.
@@ -728,7 +769,8 @@ is no way to deliver an event to a page this site doesn't control.
 ### Duplicate-event prevention
 
 - One submission -> one
-  `gform_after_submission`/`frm_after_create_entry`/`wpcf7_mail_sent` call -> one relay-queue entry -> one `consumeRelay()` delivery (the
+  `gform_after_submission`/`frm_after_create_entry`/`wpcf7_mail_sent`
+  (or Elementor success) -> one relay-queue entry -> one `consumeRelay()` delivery (the
   cookie is cleared on first read, so any later read - a redundant
   provider event trigger, a page reload - finds nothing left to fire).
 - The top-level-only guard (above) prevents an AJAX iframe from consuming
@@ -1382,7 +1424,7 @@ Utilities never creates or modifies anything in GTM or GA4.
   "off" is a normal, valid state, not a problem); structural validity of
   the event registry itself (an `error` here would only ever mean a
   future code change broke the registry, never a site admin's settings);
-  a note on Data Layer availability; Gravity Forms/Formidable/Contact Form 7 detection +
+  a note on Data Layer availability; Gravity Forms/Formidable/Contact Form 7/Elementor Pro detection +
   whether their LUMN toggle is on; and, for each provider actually
   detected, any of its live forms with no LUMN tracking configured yet
   (exactly the `"Form 7 is detected but not configured"` example from the
@@ -2052,7 +2094,7 @@ distinction (Step 5) is unchanged.
   request in the first place - it's all admin-page rendering and
   `admin-post.php` handlers, none of it hooked into `wp_enqueue_scripts`.
 - Form discovery (`lumn_ut_form_tracking_get_gravity_forms_list()`/
-  `get_formidable_forms_list()`/`get_contact_form_7_list()`) is unchanged from Step 3: still only
+  `get_formidable_forms_list()`/`get_contact_form_7_list()`/`get_elementor_forms_list()`) is unchanged from Step 3: still only
   ever called when rendering the Tracked Forms admin table, never on a
   front-end request, and still best-effort/defensively guarded against a
   provider API that isn't available.
@@ -2166,8 +2208,9 @@ nothing here changes a tracking setting, event or toggle.
 
 ### Form tracking (Step 3)
 
-Requires a test form on a Gravity Forms, Formidable Forms, or Contact
-Form 7 install (for Contact Form 7, one whose email actually sends).
+Requires a test form on a Gravity Forms, Formidable Forms, Contact Form
+7, or Elementor Pro install (for the last two, one whose email actually
+sends).
 
 1. Re-enable the master switch, then check **Form Tracking**, then (under
    Form Tracking Providers) check tracking for whichever plugin you have -
@@ -2426,7 +2469,7 @@ Guide** tab, or hand that page to whoever manages this site's analytics.
 3. Either pick a **Preset** (Dashboard tab) that matches what you want -
    Basic, Standard, or Advanced - and Preview it before applying, or turn
    on individual features one at a time on Configure Tracking.
-4. If you have forms (Gravity Forms/Formidable Forms/Contact Form 7), go to **Tracked
+4. If you have forms (Gravity Forms/Formidable Forms/Contact Form 7/Elementor Pro), go to **Tracked
    Forms** and explicitly turn on each form you want tracked - installing
    the plugin, or even turning on Form Tracking generally, never tracks
    any specific form until you say so.
