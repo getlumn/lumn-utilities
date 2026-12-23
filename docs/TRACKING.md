@@ -394,7 +394,18 @@ deliberately **not** based on button text or a hardcoded third-party
 booking domain - it only ever matches a URL an administrator has actually
 configured on this site (via `lumn_ut_tracking_known_appointment_urls()`
 in `register/tracking.php`), compared host+path, ignoring a trailing-slash
-difference. If this site has no Practice Locations and no site-wide
+difference.
+
+If the configured URL has a `#fragment` or a `?query`, the link must have it
+too (`matchesConfiguredAppointmentUrl()`, since 5.12.1): the same fragment,
+ignoring case, and every configured `key=value`. Extra parameters on the
+link, such as `utm_*`, are fine. So with `/contact/#appointment` configured,
+`/contact/#appointment` counts, while `/contact/` and `/contact/#map` don't.
+A configured URL with neither still matches by host+path alone, whatever
+fragment or query the link has. The Tracking Debugger has its own copy of
+this rule; `tests/lut-appointment-url-matching.js` runs both.
+
+If this site has no Practice Locations and no site-wide
 Appointments link configured, automatic appointment detection simply never
 matches anything - use explicit tracking (below) for appointment CTAs on
 such a site.
@@ -1802,7 +1813,9 @@ Global URL Exclusions: a same-page "jump to section" link (e.g.
 anything - `isKnownAppointmentUrl()`/`isKnownDirectionsConfiguredUrl()`
 (`public/js/lumn-tracking-events.js`) compare `origin+pathname` only,
 deliberately ignoring any hash so that a real cross-page link still
-matches regardless of a trailing `#section`. That's correct for a real
+matches regardless of a trailing `#section` (the exception is an
+Appointments link configured with its own fragment, see "Automatic
+detection" above). That's correct for a real
 link, but means a bare fragment jump on a page that itself IS this site's
 configured Appointments or Google Maps link normalizes to the exact same
 URL as that link and false-fires `lumn_appointment_click`/
