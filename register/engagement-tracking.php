@@ -243,7 +243,9 @@ function lumn_ut_global_url_exclusions_field_callback() {
 // which compare origin+pathname and (correctly, for a real cross-page
 // link) ignore any hash, so a bare "#contact-form" jump on
 // /request-an-appointment/ normalizes to the exact same URL as that
-// page's own address and false-matches lumn_appointment_click.
+// page's own address and false-matches lumn_appointment_click. (An
+// Appointments link configured with its own "#fragment" only matches links
+// carrying that fragment, so it doesn't have this problem.)
 function lumn_ut_anchor_exclusions_field_callback() {
     $exclusions = lumn_ut_tracking_get_anchor_exclusions();
     echo '<textarea name="' . esc_attr(LUMN_UT_TRACKING_ANCHOR_EXCLUSIONS_OPTION) . '" rows="4" placeholder="#contact-form&#10;#contact-section">' . esc_textarea(implode("\n", $exclusions)) . '</textarea>';

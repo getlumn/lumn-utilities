@@ -41,7 +41,9 @@
  *      b. mailto:                                  -> LUMN_EMAIL_CLICK
  *      c. sms:                                     -> LUMN_SMS_CLICK
  *      d. matches a configured Appointments link    -> LUMN_APPOINTMENT_CLICK
- *         (site-wide or per-location, exact match)
+ *         (site-wide or per-location, exact match;
+ *         a "#fragment" or "?query" in the
+ *         configured link must be on this one too)
  *      e. matches a configured Appointment URL       -> LUMN_APPOINTMENT_CLICK
  *         pattern or scheduling-provider domain
  *         (only attempted when Automatic CTA
@@ -227,6 +229,29 @@
         return (url.origin + url.pathname).replace(/\/+$/, '').toLowerCase();
     }
 
+    // Whether a link goes to one configured Appointments URL. A configured
+    // URL with no "#fragment" and no "?query" is compared by origin + path
+    // only. When it does have one, the link must carry it too: the same
+    // fragment (ignoring case), and every configured key=value - extra
+    // parameters on the link, e.g. utm_*, are fine. That is what lets
+    // "/contact/#appointment" count while plain "/contact/" links don't.
+    // lumn-tracking-debugger.js has its own copy - keep both in sync.
+    function matchesConfiguredAppointmentUrl(knownUrl, url) {
+        if (normalizeForCompare(knownUrl) !== normalizeForCompare(url)) {
+            return false;
+        }
+        if (knownUrl.hash && knownUrl.hash.toLowerCase() !== url.hash.toLowerCase()) {
+            return false;
+        }
+        var hasEveryParam = true;
+        knownUrl.searchParams.forEach(function (value, key) {
+            if (url.searchParams.getAll(key).indexOf(value) === -1) {
+                hasEveryParam = false;
+            }
+        });
+        return hasEveryParam;
+    }
+
     // Matches against this site's actually-configured Appointments
     // link(s) - the site-wide [lumn_social_url name="appointments"] URL
     // and/or any Practice Location's per-location override (see
@@ -238,7 +263,6 @@
         if (!known.length) {
             return false;
         }
-        var candidate = normalizeForCompare(url);
         for (var i = 0; i < known.length; i++) {
             var knownUrl;
             try {
@@ -246,7 +270,7 @@
             } catch (e) {
                 continue; // skip a malformed configured URL rather than throwing
             }
-            if (normalizeForCompare(knownUrl) === candidate) {
+            if (matchesConfiguredAppointmentUrl(knownUrl, url)) {
                 return true;
             }
         }
@@ -322,6 +346,7 @@
     // by normalizeForCompare()'s origin+pathname comparison, so on a page
     // that IS this site's configured Appointments or Google Maps link, a
     // same-page anchor like href="#contact-form" false-matches that link
+    // (unless a configured Appointments link has a fragment of its own)
     // - see isKnownAppointmentUrl()/isKnownDirectionsConfiguredUrl()
     // above. A link with no fragment at all is never affected.
     function isExcludedAnchorFragment(anchor) {

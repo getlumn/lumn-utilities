@@ -434,12 +434,34 @@
         return (url.origin + url.pathname).replace(/\/+$/, '').toLowerCase();
     }
 
+    // Whether a link goes to one configured Appointments URL. A configured
+    // URL with no "#fragment" and no "?query" is compared by origin + path
+    // only. When it does have one, the link must carry it too: the same
+    // fragment (ignoring case), and every configured key=value - extra
+    // parameters on the link, e.g. utm_*, are fine. That is what lets
+    // "/contact/#appointment" count while plain "/contact/" links don't.
+    // Same as the copy in lumn-tracking-events.js - keep both in sync.
+    function matchesConfiguredAppointmentUrl(knownUrl, url) {
+        if (normalizeForCompare(knownUrl) !== normalizeForCompare(url)) {
+            return false;
+        }
+        if (knownUrl.hash && knownUrl.hash.toLowerCase() !== url.hash.toLowerCase()) {
+            return false;
+        }
+        var hasEveryParam = true;
+        knownUrl.searchParams.forEach(function (value, key) {
+            if (url.searchParams.getAll(key).indexOf(value) === -1) {
+                hasEveryParam = false;
+            }
+        });
+        return hasEveryParam;
+    }
+
     function isKnownAppointmentUrl(url) {
         var known = config.appointmentUrls || [];
-        var candidate = normalizeForCompare(url);
         for (var i = 0; i < known.length; i++) {
             try {
-                if (normalizeForCompare(new window.URL(known[i], window.location.href)) === candidate) {
+                if (matchesConfiguredAppointmentUrl(new window.URL(known[i], window.location.href), url)) {
                     return true;
                 }
             } catch (e) { /* skip malformed configured URL */ }

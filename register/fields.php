@@ -153,7 +153,7 @@ function lumn_ut_register_utilities_fields() {
 
     // Register the social URL fields
     register_setting('lumn_ut_shortcode_settings', 'lumn_social_url_appointments', lumn_ut_registered_setting_args('lumn_social_url_appointments'));
-    add_settings_field('lumn_social_url_appointments', 'Appointments', 'Lumn\Utilities\lumn_ut_social_url_callback', 'lumn_ut_shortcode_settings', 'lumn_ut_social_section', array('option_name' => 'lumn_social_url_appointments', 'item' => 'appointments', 'placeholder_url' => '/request-an-appointment'));
+    add_settings_field('lumn_social_url_appointments', 'Appointments', 'Lumn\Utilities\lumn_ut_social_url_callback', 'lumn_ut_shortcode_settings', 'lumn_ut_social_section', array('option_name' => 'lumn_social_url_appointments', 'item' => 'appointments', 'placeholder_url' => '/request-an-appointment', 'description' => __('Add "#something" to the end (for example, /contact/#appointment) to keep clicks on your appointment buttons separate from regular links to the same page.', 'lumn-utilities')));
 
     register_setting('lumn_ut_shortcode_settings', 'lumn_social_url_payments', lumn_ut_registered_setting_args('lumn_social_url_payments'));
     add_settings_field('lumn_social_url_payments', 'Payments', 'Lumn\Utilities\lumn_ut_social_url_callback', 'lumn_ut_shortcode_settings', 'lumn_ut_social_section', array('option_name' => 'lumn_social_url_payments', 'item' => 'payments', 'placeholder_url' => 'https://www.example.com/'));
@@ -214,6 +214,9 @@ function lumn_ut_register_utilities_fields() {
         echo '<input type="text" id="' . $option_name . '" name="' . $option_name . '" value="' . esc_attr($lumn_social_url) . '" placeholder="' . $placeholder_url . '"/>';
         lumn_ut_shortcode_hint('[lumn_social_url name="' . $item . '"]');
         lumn_ut_shortcode_hint('/lumn-social-url-' . $item);
+        if (!empty($args['description'])) {
+            echo '<p class="description">' . esc_html($args['description']) . '</p>';
+        }
     }
 
     // Register other shortcodes fields (empty field to prevent errors when registering the section)
